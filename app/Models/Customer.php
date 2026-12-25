@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -70,6 +71,14 @@ class Customer extends Model
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);
+    }
+
+    /**
+     * Scope to customers with an outstanding balance on at least one invoice.
+     */
+    public function scopeWithOutstandingInvoices(Builder $query): Builder
+    {
+        return $query->whereHas('invoices', fn (Builder $invoices): Builder => $invoices->where('due', '>', 0));
     }
 
     /**

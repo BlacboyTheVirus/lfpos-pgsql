@@ -19,6 +19,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 
@@ -149,21 +150,18 @@ class CustomersTable
                     ->label('Customer Name')
                     ->searchable()
                     ->preload(false)  // Don't preload all customers
-                    ->getSearchResultsUsing(fn (string $search) =>
-                        \App\Models\Customer::where('name', 'like', "%{$search}%")
-                            ->limit(50)
-                            ->pluck('name', 'id')
+                    ->getSearchResultsUsing(fn (string $search) => \App\Models\Customer::where('name', 'like', "%{$search}%")
+                        ->limit(50)
+                        ->pluck('name', 'id')
                     )
-                    ->getOptionLabelUsing(fn ($value) =>
-                        \App\Models\Customer::find($value)?->name
+                    ->getOptionLabelUsing(fn ($value) => \App\Models\Customer::find($value)?->name
                     )
                     ->query(fn ($query, $data) => $query->when($data['value'], fn ($query) => $query->where('id', $data['value']))),
 
-                SelectFilter::make('created_by')
-                    ->label('Created By')
-                    ->relationship('createdBy', 'name')
-                    ->searchable()
-                    ->preload(),
+                Filter::make('has_outstanding')
+                    ->label('Has outstanding balance')
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => $query->withOutstandingInvoices()),
 
                 Filter::make('created_at')
                     ->label('Created Date')
@@ -206,9 +204,7 @@ class CustomersTable
                                 ->when($data['tableFilters']['name'] ?? null, function ($query, $customerId) {
                                     $query->where('id', $customerId);
                                 })
-                                ->when($data['tableFilters']['created_by'] ?? null, function ($query, $createdBy) {
-                                    $query->where('created_by', $createdBy);
-                                })
+                                ->when($data['tableFilters']['has_outstanding']['isActive'] ?? false, fn ($query) => $query->withOutstandingInvoices())
                                 ->when($data['tableFilters']['created_at'] ?? null, function ($query, $dateData) {
                                     if ($dateData['created_from'] ?? null) {
                                         $query->whereDate('created_at', '>=', $dateData['created_from']);
@@ -281,9 +277,7 @@ class CustomersTable
                                 ->when($data['tableFilters']['name'] ?? null, function ($query, $customerId) {
                                     $query->where('id', $customerId);
                                 })
-                                ->when($data['tableFilters']['created_by'] ?? null, function ($query, $createdBy) {
-                                    $query->where('created_by', $createdBy);
-                                })
+                                ->when($data['tableFilters']['has_outstanding']['isActive'] ?? false, fn ($query) => $query->withOutstandingInvoices())
                                 ->when($data['tableFilters']['created_at'] ?? null, function ($query, $dateData) {
                                     if ($dateData['created_from'] ?? null) {
                                         $query->whereDate('created_at', '>=', $dateData['created_from']);
@@ -359,9 +353,7 @@ class CustomersTable
                                 ->when($data['tableFilters']['name'] ?? null, function ($query, $customerId) {
                                     $query->where('id', $customerId);
                                 })
-                                ->when($data['tableFilters']['created_by'] ?? null, function ($query, $createdBy) {
-                                    $query->where('created_by', $createdBy);
-                                })
+                                ->when($data['tableFilters']['has_outstanding']['isActive'] ?? false, fn ($query) => $query->withOutstandingInvoices())
                                 ->when($data['tableFilters']['created_at'] ?? null, function ($query, $dateData) {
                                     if ($dateData['created_from'] ?? null) {
                                         $query->whereDate('created_at', '>=', $dateData['created_from']);

@@ -150,7 +150,7 @@ class CustomersTable
                     ->label('Customer Name')
                     ->searchable()
                     ->preload(false)  // Don't preload all customers
-                    ->getSearchResultsUsing(fn (string $search) => \App\Models\Customer::where('name', 'like', "%{$search}%")
+                    ->getSearchResultsUsing(fn (string $search) => Customer::query()->whereLike('name', "%{$search}%", caseSensitive: false)
                         ->limit(50)
                         ->pluck('name', 'id')
                     )

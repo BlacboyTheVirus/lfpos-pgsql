@@ -78,3 +78,14 @@ it('does not offer a created by filter', function () {
     expect($table->getFilter('has_outstanding'))->not->toBeNull()
         ->and($table->getFilter('created_by'))->toBeNull();
 });
+
+it('finds customers in the name filter regardless of letter case', function () {
+    $match = Customer::create(['name' => 'Abdulnasir Musa']);
+    Customer::create(['name' => 'Someone Else']);
+
+    $filter = Livewire::test(ListCustomers::class)->instance()->getTable()->getFilter('name');
+    $select = $filter->getSchemaComponents()[0];
+
+    expect($select->getSearchResults('abdulnas'))->toBe([$match->id => 'Abdulnasir Musa'])
+        ->and($select->getSearchResults('ABDULNAS'))->toBe([$match->id => 'Abdulnasir Musa']);
+});

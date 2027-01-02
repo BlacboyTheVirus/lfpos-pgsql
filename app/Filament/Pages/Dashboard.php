@@ -2,9 +2,12 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\Expense;
+use App\Models\Invoice;
 use App\Models\Setting;
 use Carbon\Carbon;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
@@ -79,6 +82,7 @@ class Dashboard extends BaseDashboard
                         'this_month' => 'This Month',
                         'last_year' => 'Last Year',
                         'this_year' => 'This Year',
+                        'year' => 'Year',
                         'all' => 'All',
                         'custom' => 'Custom',
                     ])
@@ -86,12 +90,24 @@ class Dashboard extends BaseDashboard
                     ->inline()
                     ->live()
                     ->columnSpanFull()
-                    ->afterStateUpdated(function ($state, $set) {
-                        if ($state !== 'custom') {
-                            $set('date_from', null);
-                            $set('date_to', null);
+                    ->afterStateUpdated(function ($state, $get, $set): void {
+                        if ($state === 'year' && blank($get('year'))) {
+                            $set('year', now()->year);
                         }
                     }),
+
+                Grid::make(3)
+                    ->schema([
+                        Select::make('year')
+                            ->label('Year')
+                            ->inlineLabel()
+                            ->options(fn (): array => static::getAvailableYears())
+                            ->default(now()->year)
+                            ->selectablePlaceholder(false)
+                            ->live(),
+                    ])
+                    ->visible(fn ($get) => $get('date_range') === 'year')
+                    ->columnSpan(['lg' => 3]),
 
                 // Custom Date Pickers - Full Width, 2-column layout
                 Grid::make(3)
@@ -141,6 +157,9 @@ class Dashboard extends BaseDashboard
             case 'this_year':
                 return Carbon::now()->format('Y');
 
+            case 'year':
+                return (string) ($get('year') ?: Carbon::now()->year);
+
             case 'custom':
                 $dateFrom = $get('date_from');
                 $dateTo = $get('date_to');
@@ -159,6 +178,29 @@ class Dashboard extends BaseDashboard
             default:
                 return 'All Time';
         }
+    }
+
+    /**
+     * Years that have invoices or expenses, newest first, always including the current year.
+     *
+     * @return array<int, string>
+     */
+    public static function getAvailableYears(): array
+    {
+        $currentYear = now()->year;
+
+        $earliestDates = array_filter([
+            Invoice::query()->min('date'),
+            Expense::query()->min('date'),
+        ]);
+
+        $earliestYear = $earliestDates === []
+            ? $currentYear
+            : min(array_map(fn (mixed $date): int => Carbon::parse((string) $date)->year, $earliestDates));
+
+        $years = range($currentYear, min($earliestYear, $currentYear));
+
+        return array_combine($years, array_map('strval', $years));
     }
 
     public function getColumns(): array|int

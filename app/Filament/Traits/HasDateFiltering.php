@@ -56,6 +56,14 @@ trait HasDateFiltering
                     'end' => Carbon::now()->endOfYear()->toDateString(),
                 ];
 
+            case 'year':
+                $year = $this->getSelectedYear($filters);
+
+                return [
+                    'start' => $year->copy()->startOfYear()->toDateString(),
+                    'end' => $year->copy()->endOfYear()->toDateString(),
+                ];
+
             case 'custom':
                 $dateFrom = $filters['date_from'] ?? null;
                 $dateTo = $filters['date_to'] ?? null;
@@ -126,6 +134,15 @@ trait HasDateFiltering
                 $query->whereBetween($dateColumn, [
                     Carbon::now()->startOfYear(),
                     Carbon::now()->endOfYear(),
+                ]);
+                break;
+
+            case 'year':
+                $year = $this->getSelectedYear($filters);
+
+                $query->whereBetween($dateColumn, [
+                    $year->copy()->startOfYear(),
+                    $year->copy()->endOfYear(),
                 ]);
                 break;
 
@@ -207,6 +224,15 @@ trait HasDateFiltering
                 ]);
                 break;
 
+            case 'year':
+                $previousYear = $this->getSelectedYear($filters)->subYear();
+
+                $query->whereBetween($dateColumn, [
+                    $previousYear->copy()->startOfYear(),
+                    $previousYear->copy()->endOfYear(),
+                ]);
+                break;
+
             case 'custom':
                 $dateFrom = $filters['date_from'] ?? null;
                 $dateTo = $filters['date_to'] ?? null;
@@ -231,5 +257,17 @@ trait HasDateFiltering
         }
 
         return $query;
+    }
+
+    /**
+     * The year chosen in the "Year" date range, defaulting to the current year.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    protected function getSelectedYear(array $filters): Carbon
+    {
+        $year = (int) ($filters['year'] ?? 0);
+
+        return Carbon::create($year > 0 ? $year : now()->year, 1, 1);
     }
 }
